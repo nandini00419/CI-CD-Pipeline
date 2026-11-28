@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3-Tier Docker Connectivity Test</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 650px; margin: 40px auto; padding: 0 20px; background: #f8fafc; color: #1e293b; }
+    .card { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); margin-bottom: 20px; }
+    h1 { font-size: 1.4rem; margin-top: 0; }
+    .form-group { display: flex; gap: 10px; margin-bottom: 15px; }
+    input { flex: 1; padding: 10px; border: 1px solid #cbd5e1; border-radius: 6px; }
+    button { padding: 10px 16px; background: #2563eb; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; }
+    button:hover { background: #1d4ed8; }
+    .status { padding: 10px; border-radius: 6px; margin-bottom: 15px; font-size: 0.9rem; }
+    .success { background: #dcfce7; color: #166534; }
+    .error { background: #fee2e2; color: #991b1b; }
+    pre { background: #0f172a; color: #e2e8f0; padding: 15px; border-radius: 6px; overflow-x: auto; font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Student Management (3-Tier Docker Stack)</h1>
+    <div id="statusBox" class="status">Testing connection to backend...</div>
+
+    <form id="studentForm" class="form-group">
+      <input type="text" id="studentName" placeholder="Student Name (e.g., Nandini)" required />
+      <input type="text" id="studentCourse" placeholder="Course (e.g., PGCP-AC)" required />
+      <button type="submit">Add Student</button>
+    </form>
+
+    <button id="refreshBtn" type="button" style="background:#475569;">Refresh Students</button>
+  </div>
+
+  <div class="card">
+    <h2>Database Records (MySQL via Backend)</h2>
+    <pre id="output">Loading...</pre>
+  </div>
+
+  <script>
+    const API_URL = '/api/students';
+    const statusBox = document.getElementById('statusBox');
+    const output = document.getElementById('output');
+
+    function setStatus(message, isError = false) {
+      statusBox.textContent = message;
+      statusBox.className = 'status ' + (isError ? 'error' : 'success');
+    }
+
+    async function fetchStudents() {
+      try {
+        const res = await fetch(API_URL);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.message || `HTTP ${res.status}`);
+        output.textContent = JSON.stringify(data, null, 2);
+        setStatus(`Connected! Served by backend container: ${data.hostname}`);
+      } catch (err) {
+        output.textContent = err.message;
+        setStatus(`Error: ${err.message}`, true);
+      }
+    }
+
+    document.getElementById('studentForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = document.getElementById('studentName').value;
+      const course = document.getElementById('studentCourse').value;
+
+      try {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, course })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.message || `HTTP ${res.status}`);
+        document.getElementById('studentName').value = '';
+        document.getElementById('studentCourse').value = '';
+        fetchStudents();
+      } catch (err) {
+        setStatus(`Insert failed: ${err.message}`, true);
+      }
+    });
+
+    document.getElementById('refreshBtn').addEventListener('click', fetchStudents);
+    fetchStudents();
+  </script>
+</body>
+</html>

@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3-Tier Docker Connectivity Test</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 600px; margin: 40px auto; padding: 0 20px; background: #f8fafc; color: #1e293b; }
+    .card { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); margin-bottom: 20px; }
+    h1 { font-size: 1.4rem; margin-top: 0; }
+    .form-group { display: flex; gap: 10px; margin-bottom: 15px; }
+    input { flex: 1; padding: 10px; border: 1px solid #cbd5e1; border-radius: 6px; }
+    button { padding: 10px 16px; background: #2563eb; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; }
+    button:hover { background: #1d4ed8; }
+    .status { padding: 10px; border-radius: 6px; margin-bottom: 15px; font-size: 0.9rem; }
+    .success { background: #dcfce7; color: #166534; }
+    .error { background: #fee2e2; color: #991b1b; }
+    pre { background: #0f172a; color: #e2e8f0; padding: 15px; border-radius: 6px; overflow-x: auto; font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>3-Tier Docker Stack Tester</h1>
+    <div id="statusBox" class="status">Testing connection to backend...</div>
+
+    <!-- Form to insert data into MySQL via Backend -->
+    <form id="dataForm" class="form-group">
+      <input type="text" id="itemName" placeholder="Enter item name (e.g., Test User)" required />
+      <button type="submit">Add to DB</button>
+    </form>
+
+    <button id="refreshBtn" type="button" style="background:#475569;">Refresh Data from DB</button>
+  </div>
+
+  <div class="card">
+    <h2>Database Records (JSON Response)</h2>
+    <pre id="output">Loading...</pre>
+  </div>
+
+  <script>
+    // Change port or endpoint path to match your backend/server.js
+    const API_URL = 'http://localhost:8080/api/items'; 
+
+    const statusBox = document.getElementById('statusBox');
+    const output = document.getElementById('output');
+
+    function setStatus(message, isError = false) {
+      statusBox.textContent = message;
+      statusBox.className = 'status ' + (isError ? 'error' : 'success');
+    }
+
+    // 1. GET data from Backend -> MySQL
+    async function fetchItems() {
+      try {
+        const res = await fetch(API_URL);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        output.textContent = JSON.stringify(data, null, 2);
+        setStatus('Connected: Frontend -> Backend -> MySQL working!');
+      } catch (err) {
+        output.textContent = err.message;
+        setStatus(`Connection failed (${err.message}). Check CORS, port, or route path.`, true);
+      }
+    }
+
+    // 2. POST data to Backend -> MySQL
+    document.getElementById('dataForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = document.getElementById('itemName').value;
+
+      try {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name }) // Adjust key if your table expects something else
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        document.getElementById('itemName').value = '';
+        fetchItems();
+      } catch (err) {
+        setStatus(`Insert failed: ${err.message}`, true);
+      }
+    });
+
+    document.getElementById('refreshBtn').addEventListener('click', fetchItems);
+
+    // Load data on page open
+    fetchItems();
+  </script>
+</body>
+</html>
+
