@@ -4,11 +4,17 @@ services:
       container_name: mysql-db
       environment:
          MYSQL_ROOT_PASSWORD: 123456789
-         DB_HOST: exam_db
+         MYSQL_DATABASE: exam_db
       ports:
          - "3306:3306"
+      healthcheck:
+         test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p123456789"]
+         interval: 5s
+         timeout: 5s
+         retries: 10
       networks:
          - app-net
+
    backend:
       build: ./backend
       container_name: backend-app
@@ -21,9 +27,11 @@ services:
       ports:
          - "3000:3000"
       depends_on:
-         - mysql-db
+         mysql-db:
+            condition: service_healthy
       networks:
          - app-net
+
    frontend:
       build: ./frontend
       container_name: frontend-app
@@ -33,6 +41,7 @@ services:
          - backend
       networks:
          - app-net
+
 networks:
    app-net:
       driver: bridge
